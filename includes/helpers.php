@@ -160,3 +160,41 @@ function q_total_pembelian($pembelian_id) {
         array($pembelian_id)
     );
 }
+
+// Kelas badge semantik untuk berbagai status di seluruh aplikasi
+function kelas_badge_status($status) {
+    switch ($status) {
+        case 'Selesai':
+        case 'Lunas':
+        case 'Aman':
+        case 'Terkirim':
+            return 'badge-sukses';
+        case 'Proses Cuci':
+        case 'Sudah Dijemput':
+        case 'Satuan':
+            return 'badge-info';
+        case 'Menunggu Setrika':
+        case 'Kurang Bayar':
+        case 'Diproses':
+        case 'Menunggu Dijemput':
+            return 'badge-peringatan';
+        case 'Diantar':
+        case 'Sedang Diantar':
+        case 'Kiloan':
+            return 'badge-ungu';
+        case 'Belum Bayar':
+        case 'Menipis':
+            return 'badge-bahaya';
+        default:
+            return 'badge-netral';
+    }
+}
+
+// Cek apakah form tambah perlu langsung dibuka (mis. dari link ?tambah=1 atau pre-fill parameter)
+function panel_tambah_terbuka($params = array()) {
+    if (isset($_GET['tambah']) && $_GET['tambah'] !== '0') return true;
+    foreach ($params as $p) {
+        if (isset($_GET[$p]) && trim((string) $_GET[$p]) !== '') return true;
+    }
+    return false;
+}

@@ -53,58 +53,148 @@ if (isset($_POST['delete_pemasok'])) {
 }
 
 $edit_pemasok   = isset($_GET['edit_pemasok']) ? ambil_satu($conn, 'pemasok', 'pemasok_id', $_GET['edit_pemasok']) : null;
-$daftar_pemasok = pg_fetch_all(pg_query($conn, "SELECT * FROM pemasok ORDER BY pemasok_id")) ?: array();
+$daftar_pemasok = pg_fetch_all(pg_query($conn,
+    "SELECT ps.*,
+            COUNT(pb.pembelian_id) AS jml_pengadaan,
+            COALESCE(SUM(pb.total_harga), 0) AS total_belanja
+     FROM pemasok ps
+     LEFT JOIN pembelian_bahan pb ON pb.pemasok_id = ps.pemasok_id
+     GROUP BY ps.pemasok_id, ps.nama_pemasok, ps.jenis_pasokan, ps.no_telp_pemasok, ps.alamat_pemasok
+     ORDER BY ps.pemasok_id")) ?: array();
 
-render_header('Pemasok', 'pemasok');
+$total_transaksi_pms = 0;
+$total_belanja_pms = 0;
+foreach ($daftar_pemasok as $p) {
+    $total_transaksi_pms += (int) $p['jml_pengadaan'];
+    $total_belanja_pms += (int) $p['total_belanja'];
+}
+
+$buka_tambah = !$edit_pemasok && panel_tambah_terbuka();
+$aksi_header = $edit_pemasok
+    ? '<a href="?page=pemasok" class="tombol-sekunder">&larr; Batal Edit</a>'
+    : '<button type="button" class="tombol" id="btn-toggle-tambah" onclick="togglePanelTambah()" aria-expanded="' . ($buka_tambah ? 'true' : 'false') . '">+ Tambah Pemasok</button>';
+
+render_header('Pemasok', 'pemasok', array(
+    'subjudul'    => 'Kelola data supplier bahan laundry, jenis pasokan, dan total transaksi pengadaan.',
+    'aksi_header' => $aksi_header,
+));
 ?>
 
-<section class="kotak">
-    <h3>Tambah pemasok baru</h3>
-    <form method="POST" action="?page=pemasok" class="form-baris">
-        <input type="text" name="pemasok_id" maxlength="12" value="<?= e(id_berikutnya($conn, 'pemasok', 'pemasok_id', 'PMS-', 3)) ?>" required>
-        <input type="text" name="nama" maxlength="50" placeholder="Nama pemasok" required>
-        <input type="text" name="jenis" maxlength="40" placeholder="Jenis pasokan" required>
-        <input type="text" name="telp" maxlength="15" placeholder="No. telepon" required>
-        <input type="text" name="alamat" maxlength="100" placeholder="Alamat pemasok" class="lebar" required>
-        <button type="submit" name="submit_pemasok" class="tombol">Simpan pemasok</button>
-    </form>
-</section>
+<div class="stat-strip">
+    <div class="stat-item stat-aksen-ungu">
+        <span>Total Pemasok</span>
+        <b><?= count($daftar_pemasok) ?></b>
+    </div>
+    <div class="stat-item">
+        <span>Total Transaksi Pengadaan</span>
+        <b><?= $total_transaksi_pms ?></b>
+    </div>
+    <div class="stat-item">
+        <span>Total Nilai Belanja</span>
+        <b><?= rupiah($total_belanja_pms) ?></b>
+    </div>
+</div>
 
 <?php if ($edit_pemasok): ?>
 <section class="kotak kotak-edit">
-    <h3>Edit pemasok <?= e($edit_pemasok['pemasok_id']) ?></h3>
-    <form method="POST" action="?page=pemasok" class="form-baris">
+    <div class="kotak-header">
+        <h3>Edit Pemasok <span class="kode"><?= e($edit_pemasok['pemasok_id']) ?></span></h3>
+        <span class="pill-mode">Mode Edit</span>
+    </div>
+    <form method="POST" action="?page=pemasok">
         <input type="hidden" name="pemasok_id" value="<?= e($edit_pemasok['pemasok_id']) ?>">
-        <input type="text" name="nama" maxlength="50" value="<?= e($edit_pemasok['nama_pemasok']) ?>" required>
-        <input type="text" name="jenis" maxlength="40" value="<?= e($edit_pemasok['jenis_pasokan']) ?>" required>
-        <input type="text" name="telp" maxlength="15" value="<?= e($edit_pemasok['no_telp_pemasok']) ?>" required>
-        <input type="text" name="alamat" maxlength="100" value="<?= e($edit_pemasok['alamat_pemasok']) ?>" class="lebar" required>
-        <button type="submit" name="update_pemasok" class="tombol">Simpan perubahan</button>
-        <a href="?page=pemasok" class="batal">Batal</a>
+        <div class="form-grid">
+            <div class="field">
+                <label for="edit-pms-nama">Nama Pemasok</label>
+                <input id="edit-pms-nama" type="text" name="nama" maxlength="50" value="<?= e($edit_pemasok['nama_pemasok']) ?>" required>
+            </div>
+            <div class="field">
+                <label for="edit-pms-jenis">Jenis Pasokan</label>
+                <input id="edit-pms-jenis" type="text" name="jenis" maxlength="40" value="<?= e($edit_pemasok['jenis_pasokan']) ?>" required>
+            </div>
+            <div class="field">
+                <label for="edit-pms-telp">No. Telepon</label>
+                <input id="edit-pms-telp" type="text" name="telp" maxlength="15" value="<?= e($edit_pemasok['no_telp_pemasok']) ?>" required>
+            </div>
+            <div class="field lebar">
+                <label for="edit-pms-alamat">Alamat Pemasok</label>
+                <input id="edit-pms-alamat" type="text" name="alamat" maxlength="100" value="<?= e($edit_pemasok['alamat_pemasok']) ?>" required>
+            </div>
+        </div>
+        <div class="form-aksi">
+            <button type="submit" name="update_pemasok" class="tombol">Simpan Perubahan</button>
+            <a href="?page=pemasok" class="batal">Batal</a>
+        </div>
+    </form>
+</section>
+<?php else: ?>
+<section class="kotak kotak-tambah" id="panel-tambah" <?= $buka_tambah ? '' : 'hidden' ?>>
+    <div class="kotak-header">
+        <h3>Tambah Pemasok Baru</h3>
+        <button type="button" class="batal" onclick="togglePanelTambah(false)">Tutup</button>
+    </div>
+    <form method="POST" action="?page=pemasok">
+        <div class="form-grid">
+            <div class="field">
+                <label for="add-pms-id">ID Pemasok</label>
+                <input id="add-pms-id" type="text" name="pemasok_id" maxlength="12" value="<?= e(id_berikutnya($conn, 'pemasok', 'pemasok_id', 'PMS-', 3)) ?>" required>
+            </div>
+            <div class="field">
+                <label for="add-pms-nama">Nama Pemasok</label>
+                <input id="add-pms-nama" type="text" name="nama" maxlength="50" placeholder="Mis. CV Bersih Sejahtera" required>
+            </div>
+            <div class="field">
+                <label for="add-pms-jenis">Jenis Pasokan</label>
+                <input id="add-pms-jenis" type="text" name="jenis" maxlength="40" placeholder="Mis. Deterjen & Pewangi" required>
+            </div>
+            <div class="field">
+                <label for="add-pms-telp">No. Telepon (8-15 digit)</label>
+                <input id="add-pms-telp" type="text" name="telp" maxlength="15" placeholder="Mis. 081298765432" required>
+            </div>
+            <div class="field lebar">
+                <label for="add-pms-alamat">Alamat Pemasok</label>
+                <input id="add-pms-alamat" type="text" name="alamat" maxlength="100" placeholder="Alamat lengkap supplier" required>
+            </div>
+        </div>
+        <div class="form-aksi">
+            <button type="submit" name="submit_pemasok" class="tombol">Simpan Pemasok</button>
+            <button type="button" class="batal" onclick="togglePanelTambah(false)">Batal</button>
+        </div>
     </form>
 </section>
 <?php endif; ?>
 
 <section class="kotak">
     <div class="judul-tabel">
-        <h3>Daftar pemasok</h3>
-        <input class="cari" data-tabel="tabel-pemasok" placeholder="Cari pemasok..." aria-label="Cari pemasok">
+        <div class="judul-tabel-kiri">
+            <h3>Daftar Pemasok</h3>
+            <span class="jumlah-tampil" data-tabel="tabel-pemasok"><?= count($daftar_pemasok) ?> data</span>
+        </div>
+        <div class="cari-wrap">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input class="cari cari-ikon" data-tabel="tabel-pemasok" placeholder="Cari pemasok, jenis, alamat..." aria-label="Cari pemasok">
+        </div>
     </div>
     <div class="tabel-wrap">
         <table id="tabel-pemasok">
-            <tr><th>ID</th><th>Nama</th><th>Jenis Pasokan</th><th>No. Telepon</th><th>Alamat</th><th>Aksi</th></tr>
+            <tr><th>ID</th><th>Nama Pemasok</th><th>Jenis Pasokan</th><th>Telepon &amp; Alamat</th><th class="angka">Pengadaan</th><th class="angka">Total Belanja</th><th>Aksi</th></tr>
             <?php if (!$daftar_pemasok): ?>
-                <tr><td colspan="6" class="kosong">Belum ada pemasok.</td></tr>
+                <tr><td colspan="7" class="kosong">Belum ada pemasok.</td></tr>
             <?php endif; ?>
             <?php foreach ($daftar_pemasok as $row): ?>
-            <tr>
-                <td><?= e($row['pemasok_id']) ?></td>
-                <td><?= e($row['nama_pemasok']) ?></td>
-                <td><?= e($row['jenis_pasokan']) ?></td>
-                <td><?= e($row['no_telp_pemasok']) ?></td>
-                <td><?= e($row['alamat_pemasok']) ?></td>
+            <tr data-row="1">
+                <td><span class="kode"><?= e($row['pemasok_id']) ?></span></td>
+                <td><strong><?= e($row['nama_pemasok']) ?></strong></td>
+                <td><span class="badge-jenis badge-ungu"><?= e($row['jenis_pasokan']) ?></span></td>
+                <td>
+                    <a class="tautan-telp" href="tel:<?= e($row['no_telp_pemasok']) ?>"><?= e($row['no_telp_pemasok']) ?></a>
+                    <span class="sub-sel"><?= e($row['alamat_pemasok']) ?></span>
+                </td>
+                <td class="angka"><?= (int) $row['jml_pengadaan'] ?>x</td>
+                <td class="angka"><?= rupiah($row['total_belanja']) ?></td>
                 <td class="aksi">
-                    <a href="?page=pemasok&amp;edit_pemasok=<?= urlencode($row['pemasok_id']) ?>">Edit</a>
+                    <a href="?page=pembelian&amp;pemasok_id=<?= urlencode($row['pemasok_id']) ?>&amp;tambah=1" class="tombol-kecil" title="Buat pengadaan dari pemasok ini">+ Pengadaan</a>
+                    <a href="?page=pemasok&amp;edit_pemasok=<?= urlencode($row['pemasok_id']) ?>" class="aksi-edit">Edit</a>
                     <form method="POST" action="?page=pemasok" onsubmit="return konfirmasiHapus(this)"
                           data-pesan="<?= e('Yakin ingin menghapus pemasok ' . $row['nama_pemasok'] . '?') ?>">
                         <input type="hidden" name="delete_pemasok" value="<?= e($row['pemasok_id']) ?>">
@@ -113,6 +203,7 @@ render_header('Pemasok', 'pemasok');
                 </td>
             </tr>
             <?php endforeach; ?>
+            <tr class="baris-kosong-filter" style="display:none;"><td colspan="7" class="kosong">Tidak ada pemasok yang cocok dengan pencarian.</td></tr>
         </table>
     </div>
 </section>
