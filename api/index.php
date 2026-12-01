@@ -1,7 +1,8 @@
 <?php
 // Selama pengembangan tampilkan semua error. Ubah display_errors ke 0 saat demo.
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);   // jangan tampilkan error ke pengunjung
+ini_set('log_errors', 1);       // tetap dicatat di log Vercel untuk debugging
 
 include __DIR__ . '/db.php';  // koneksi ke PostgreSQL ($conn)
 
