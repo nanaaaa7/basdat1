@@ -37,4 +37,4 @@ if (!array_key_exists($halaman, $daftar_halaman)) {
     $halaman = 'dashboard';
 }
 
-include __DIR__ . '/pages/' . $halaman . '.php';
+include __DIR__ . '/../pages/' . $halaman . '.php';
