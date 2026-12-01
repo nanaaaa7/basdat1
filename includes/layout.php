@@ -25,7 +25,8 @@ function ikon_menu($kode) {
 
 function render_header($judul, $halaman_aktif, $opsi = array()) {
     global $flash, $daftar_halaman;
-    $css_href = (base_path() !== '') ? base_path() . '/public/style.css' : '/style.css';
+    $css_ver  = @filemtime(__DIR__ . '/../../public/style.css') ?: '20261201';
+    $css_href = ((base_path() !== '') ? base_path() . '/public/style.css' : '/style.css') . '?v=' . $css_ver;
     $subjudul = isset($opsi['subjudul']) ? $opsi['subjudul'] : '';
     $aksi_header = isset($opsi['aksi_header']) ? $opsi['aksi_header'] : '';
 
